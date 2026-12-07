@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>djgraver · Pages</title>
+<meta name="description" content="Every public GitHub Pages site by djgraver, with live previews.">
+<meta name="theme-color" content="#16130f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  quiet, workmanlike: a contact sheet of your own apps
+   IDEA   a darkroom contact sheet — each site is a frame on the strip
+   PICTURE live, scaled previews of each Pages site
+   COLOUR warm darkroom black, paper white, one safelight amber accent
+   TYPE   Archivo wide for names, Archivo for text */
+:root{color-scheme:dark;--bg:#16130f;--card:#211d18;--line:#3a332b;--ink:#f3ede4;--dim:#a99f92;--acc:#ffb547}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{padding:clamp(24px,4vw,48px) max(5vw,16px) 12px;max-width:1400px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-stretch:118%;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:6px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}
+.bar input[type=search]{flex:1 1 220px;min-height:44px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;background:var(--card);border:0;cursor:pointer;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{min-height:44px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.status{color:var(--dim);font-size:14px;margin-top:12px;min-height:21px}
+.status.err{color:var(--acc)}
+
+main{display:grid;gap:22px;padding:12px max(5vw,16px) 64px;max-width:1400px;margin:auto;grid-template-columns:repeat(auto-fill,minmax(var(--min,220px),1fr))}
+main.desk{--min:320px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.shot{position:relative;display:block;background:#0d0b09;aspect-ratio:390/700;overflow:hidden;border-bottom:1px solid var(--line)}
+main.desk .shot{aspect-ratio:16/10}
+.shot iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+.shot .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:56px;font-weight:800;font-stretch:125%;color:var(--line)}
+.shot:hover::after{content:"Open ↗";position:absolute;right:10px;bottom:10px;background:var(--acc);color:#1a1206;font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.name{font-size:20px;line-height:1.15;font-weight:750;font-stretch:112%;margin:0}
+.desc{color:var(--dim);font-size:15px;margin:0;flex:1}
+.desc.none{font-style:italic;opacity:.7}
+.url{font-size:13px;color:var(--acc);overflow-wrap:anywhere;text-decoration:none}
+.url:hover{text-decoration:underline}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--dim);margin-top:4px}
+.meta a{text-decoration:none;border-bottom:1px solid var(--line)}
+.meta a:hover{color:var(--ink)}
+.meta button{background:none;border:0;padding:0;cursor:pointer;color:var(--dim);border-bottom:1px solid var(--line)}
+.empty{grid-column:1/-1;color:var(--dim);padding:40px 0;text-align:center}
+@media(max-width:600px){main{--min:150px;gap:14px}main.desk{--min:260px}.name{font-size:17px}.body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Pages</h1>
+  <p class="sub" id="sub">Every public GitHub Pages site, pulled live from GitHub.</p>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Filter by name or description" aria-label="Filter">
+    <div class="seg" role="group" aria-label="Sort">
+      <button data-sort="pushed" aria-pressed="true">Recent</button>
+      <button data-sort="name" aria-pressed="false">A–Z</button>
+    </div>
+    <div class="seg" role="group" aria-label="Preview size">
+      <button data-view="phone" aria-pressed="true">Phone</button>
+      <button data-view="desk" aria-pressed="false">Desktop</button>
+      <button data-view="off" aria-pressed="false">Off</button>
+    </div>
+    <button class="btn" id="refresh">Refresh</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</header>
+<main id="grid"></main>
+
+<script>
+{
+// ---- settings ----
+const params = new URLSearchParams(location.search);
+const hostUser = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+const USER = params.get('user') || hostUser || 'djgraver';
+const CACHE_KEY = 'pages-hub:' + USER;
+const CACHE_MAX_AGE = 30 * 60 * 1000; // re-ask GitHub at most every 30 min
+const sameOrigin = location.hostname.toLowerCase() === USER.toLowerCase() + '.github.io';
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+let repos = [];
+let prefs = Object.assign({sort:'pushed', view:'phone'}, store.get('pages-hub:prefs') || {});
+const titles = store.get('pages-hub:titles:' + USER) || {};
+
+$('#title').textContent = USER + ' · Pages';
+document.title = USER + ' · Pages';
+
+function pagesUrl(r){
+  const home = (r.homepage || '').trim();
+  if (/^https?:\/\//i.test(home) && /github\.io|^https?:\/\/[^/]+\/?$/i.test(home) && !/github\.com/i.test(home)) return home;
+  if (r.name.toLowerCase() === USER.toLowerCase() + '.github.io') return 'https://' + USER.toLowerCase() + '.github.io/';
+  return 'https://' + USER.toLowerCase() + '.github.io/' + r.name + '/';
+}
+const ago = iso => {
+  const d = (Date.now() - new Date(iso)) / 864e5;
+  if (d < 1) return 'today';
+  if (d < 2) return 'yesterday';
+  if (d < 45) return Math.round(d) + ' days ago';
+  if (d < 600) return Math.round(d / 30) + ' months ago';
+  return Math.round(d / 365) + ' years ago';
+};
+
+async function fetchRepos(){
+  let page = 1, all = [];
+  while (true) {
+    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(USER)}/repos?per_page=100&type=owner&page=${page}`, {headers:{Accept:'application/vnd.github+json'}});
+    if (res.status === 403 || res.status === 429) {
+      const reset = res.headers.get('x-ratelimit-reset');
+      throw new Error('GitHub rate limit reached' + (reset ? ', try again after ' + new Date(reset * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '') + '.');
+    }
+    if (res.status === 404) throw new Error('No GitHub user called "' + USER + '".');
+    if (!res.ok) throw new Error('GitHub answered ' + res.status + '.');
+    const batch = await res.json();
+    all = all.concat(batch);
+    if (batch.length < 100) break;
+    page++;
+  }
+  const self = location.pathname.replace(/index\.html$/i, '').replace(/\/?$/, '/').toLowerCase();
+  return all.filter(r => r.has_pages && !r.private)
+    .filter(r => !sameOrigin || new URL(pagesUrl(r)).pathname.toLowerCase() !== self) // don't list this hub itself
+    .map(r => ({
+    name: r.name, desc: r.description || '', url: pagesUrl(r), repo: r.html_url,
+    pushed: r.pushed_at, lang: r.language || '', archived: r.archived, fork: r.fork, stars: r.stargazers_count
+  }));
+}
+
+// When hosted on <user>.github.io, the sites are same-origin, so we can read their <title> as a fallback description.
+async function fillTitles(){
+  if (!sameOrigin) return;
+  let changed = false;
+  await Promise.all(repos.filter(r => !r.desc && !(r.name in titles)).map(async r => {
+    try {
+      const html = await (await fetch(new URL(r.url).pathname)).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const md = doc.querySelector('meta[name="description"]')?.content?.trim();
+      const t = doc.title?.trim();
+      titles[r.name] = md || (t && t.toLowerCase() !== r.name.toLowerCase() ? t : '');
+      changed = true;
+    } catch { titles[r.name] = ''; }
+  }));
+  if (changed) { store.set('pages-hub:titles:' + USER, titles); render(); }
+}
+
+function setStatus(msg, err){ const s = $('#status'); s.textContent = msg; s.classList.toggle('err', !!err); }
+
+function render(){
+  const q = $('#q').value.trim().toLowerCase();
+  const list = repos
+    .filter(r => !q || (r.name + ' ' + r.desc + ' ' + (titles[r.name] || '')).toLowerCase().includes(q))
+    .sort((a, b) => prefs.sort === 'name' ? a.name.localeCompare(b.name, undefined, {sensitivity:'base'}) : new Date(b.pushed) - new Date(a.pushed));
+  const grid = $('#grid');
+  grid.className = prefs.view === 'desk' ? 'desk' : '';
+  if (!list.length) {
+    grid.innerHTML = `<p class="empty">${repos.length ? 'Nothing matches that filter.' : 'No Pages sites found yet.'}</p>`;
+    return;
+  }
+  grid.innerHTML = list.map(r => {
+    const d = r.desc || titles[r.name] || '';
+    const settings = r.repo + '/settings/pages';
+    return `<article class="card">
+      <a class="shot" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.name)}" data-src="${esc(r.url)}">
+        <span class="ph" aria-hidden="true">${esc(r.name.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase())}</span>
+      </a>
+      <div class="body">
+        <h2 class="name">${esc(r.name.replace(/[-_]+/g, ' '))}</h2>
+        <p class="desc${d ? '' : ' none'}">${d ? esc(d) : 'No description yet. Add one in the repo’s About box.'}</p>
+        <a class="url" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>
+        <div class="meta">
+          <span>${esc(ago(r.pushed))}</span>
+          ${r.lang ? `<span>${esc(r.lang)}</span>` : ''}
+          ${r.archived ? '<span>archived</span>' : ''}
+          <a href="${esc(r.repo)}" target="_blank" rel="noopener">Repo</a>
+          <a href="${esc(settings)}" target="_blank" rel="noopener">Settings</a>
+          <button type="button" data-copy="${esc(r.url)}">Copy link</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  attachPreviews();
+}
+
+// ---- live previews: only load iframes once a card scrolls into view ----
+const VIEWPORTS = {phone:[390, 700], desk:[1280, 800]};
+const sizer = new ResizeObserver(entries => {
+  for (const e of entries) {
+    const f = e.target.querySelector('iframe');
+    if (f) f.style.transform = `scale(${e.contentRect.width / parseFloat(f.style.width)})`;
+  }
+});
+const loader = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    loader.unobserve(e.target);
+    const [w, h] = VIEWPORTS[prefs.view] || VIEWPORTS.phone;
+    const f = document.createElement('iframe');
+    f.src = e.target.dataset.src;
+    f.title = 'Preview';
+    f.tabIndex = -1;
+    f.loading = 'lazy';
+    f.setAttribute('scrolling', 'no');
+    f.setAttribute('aria-hidden', 'true');
+    // no camera / mic / location prompts from inside a preview
+    f.setAttribute('allow', "camera 'none'; microphone 'none'; geolocation 'none'; autoplay 'none'; fullscreen 'none'");
+    f.style.width = w + 'px';
+    f.style.height = h + 'px';
+    f.style.transform = `scale(${e.target.clientWidth / w})`;
+    e.target.appendChild(f);
+    sizer.observe(e.target);
+  }
+}, {rootMargin: '300px'});
+function attachPreviews(){
+  sizer.disconnect(); loader.disconnect();
+  if (prefs.view === 'off') return;
+  document.querySelectorAll('.shot').forEach(el => loader.observe(el));
+}
+
+async function load(force){
+  const cached = store.get(CACHE_KEY);
+  if (cached?.repos) {
+    repos = cached.repos; render();
+    setStatus(`${repos.length} sites · updated ${new Date(cached.at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'})}`);
+    if (!force && Date.now() - cached.at < CACHE_MAX_AGE) { fillTitles(); return; }
+  } else {
+    setStatus('Asking GitHub for your repos…');
+  }
+  try {
+    repos = await fetchRepos();
+    store.set(CACHE_KEY, {at: Date.now(), repos});
+    render();
+    setStatus(`${repos.length} site${repos.length === 1 ? '' : 's'} · updated just now`);
+    fillTitles();
+  } catch (err) {
+    setStatus(err.message + (cached ? ' Showing the last saved list.' : ''), true);
+    if (!cached) render();
+  }
+}
+
+// ---- controls ----
+function syncButtons(){
+  document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === prefs.sort));
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === prefs.view));
+}
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-sort]'), v = e.target.closest('[data-view]'), c = e.target.closest('[data-copy]');
+  if (s) { prefs.sort = s.dataset.sort; store.set('pages-hub:prefs', prefs); syncButtons(); render(); }
+  if (v) { prefs.view = v.dataset.view; store.set('pages-hub:prefs', prefs); syncButtons(); render(); }
+  if (c) {
+    navigator.clipboard?.writeText(c.dataset.copy).then(() => { c.textContent = 'Copied'; setTimeout(() => c.textContent = 'Copy link', 1400); }, () => {});
+  }
+});
+$('#q').addEventListener('input', render);
+$('#refresh').addEventListener('click', () => load(true));
+
+syncButtons();
+load(false);
+}
+</script>
+</body>
+</html>
