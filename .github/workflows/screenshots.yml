@@ -1,0 +1,47 @@
+name: Refresh screenshots
+
+# Runs when the hub's "Refresh Screenshots" button is pressed, from the Actions tab, or weekly.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 20 * * 0'   # Monday ~7am Hobart
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Take screenshots
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SELF_REPO: ${{ github.event.repository.name }}
+          OUT_DIR: out
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/shoot.mjs
+      # Screenshots live on their own single-commit branch, replaced each run,
+      # so main's history never fills up with images.
+      - name: Publish to the screenshots branch
+        working-directory: out
+        run: |
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screenshots

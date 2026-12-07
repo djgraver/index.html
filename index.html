@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>djgraver · Pages</title>
-<meta name="description" content="Every public GitHub Pages site by djgraver, with live previews.">
+<meta name="description" content="Every public GitHub Pages site by djgraver, with screenshots.">
 <meta name="theme-color" content="#16130f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
 /* VOICE  quiet, workmanlike: a contact sheet of your own apps
    IDEA   a darkroom contact sheet — each site is a frame on the strip
-   PICTURE live, scaled previews of each Pages site
+   PICTURE a screenshot of each Pages site, taken by a GitHub Action
    COLOUR warm darkroom black, paper white, one safelight amber accent
    TYPE   Archivo wide for names, Archivo for text */
 :root{color-scheme:dark;--bg:#16130f;--card:#211d18;--line:#3a332b;--ink:#f3ede4;--dim:#a99f92;--acc:#ffb547}
@@ -39,7 +39,11 @@ main.desk{--min:320px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .shot{position:relative;display:block;background:#0d0b09;aspect-ratio:390/700;overflow:hidden;border-bottom:1px solid var(--line)}
 main.desk .shot{aspect-ratio:16/10}
-.shot iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.panel{margin-top:14px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:640px}
+.panel p{margin:0 0 10px;color:var(--dim);font-size:15px}.panel a{color:var(--acc)}
+.panel .row{display:flex;flex-wrap:wrap;gap:8px}.panel input{flex:1 1 240px;min-height:44px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:16px}
+.btn.acc{background:var(--acc);color:#1a1206;border-color:var(--acc);font-weight:700}.btn:disabled{opacity:.6;cursor:progress}
 .shot .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:56px;font-weight:800;font-stretch:125%;color:var(--line)}
 .shot:hover::after{content:"Open ↗";position:absolute;right:10px;bottom:10px;background:var(--acc);color:#1a1206;font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px}
 .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
@@ -71,7 +75,14 @@ main.desk .shot{aspect-ratio:16/10}
       <button data-view="desk" aria-pressed="false">Desktop</button>
       <button data-view="off" aria-pressed="false">Off</button>
     </div>
-    <button class="btn" id="refresh">Refresh</button>
+    <button class="btn" id="refresh">Refresh list</button>
+    <button class="btn acc" id="reshoot">Refresh Screenshots</button>
+  </div>
+  <div class="panel" id="tokpanel" hidden>
+    <p>Screenshots are taken by a GitHub Action in the hub's repo. To start it from this button, paste a GitHub token once. It's kept only in this browser.</p>
+    <p>Make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> with access to just this hub's repo and <b>Actions: Read and write</b> permission.</p>
+    <form class="row" id="tokform"><input type="password" id="tok" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub token"><button class="btn acc">Save and refresh</button><button type="button" class="btn" id="tokcancel">Cancel</button></form>
+    <p style="margin:10px 0 0">Or <a id="runlink" target="_blank" rel="noopener">run it on GitHub</a> with “Run workflow”. This page picks up the new screenshots either way.</p>
   </div>
   <div class="status" id="status" role="status"></div>
 </header>
@@ -81,25 +92,30 @@ main.desk .shot{aspect-ratio:16/10}
 {
 // ---- settings ----
 const params = new URLSearchParams(location.search);
-const hostUser = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
-const USER = params.get('user') || hostUser || 'djgraver';
+const onPages = location.hostname.endsWith('.github.io');
+const USER = params.get('user') || (onPages ? location.hostname.split('.')[0] : '') || 'djgraver';
+const HUB_REPO = params.get('hub') || (onPages && location.pathname.split('/')[1]) || 'index.html';
+const SHOTS = `https://raw.githubusercontent.com/${USER}/${HUB_REPO}/screenshots/`;
+const WORKFLOW = 'screenshots.yml';
 const CACHE_KEY = 'pages-hub:' + USER;
+const TOKEN_KEY = 'pages-hub:token';
 const CACHE_MAX_AGE = 30 * 60 * 1000; // re-ask GitHub at most every 30 min
-const sameOrigin = location.hostname.toLowerCase() === USER.toLowerCase() + '.github.io';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
 };
 
 let repos = [];
+let shots = {at: 0, sites: {}};
 let prefs = Object.assign({sort:'pushed', view:'phone'}, store.get('pages-hub:prefs') || {});
-const titles = store.get('pages-hub:titles:' + USER) || {};
 
 $('#title').textContent = USER + ' · Pages';
 document.title = USER + ' · Pages';
+$('#runlink').href = `https://github.com/${USER}/${HUB_REPO}/actions/workflows/${WORKFLOW}`;
 
 function pagesUrl(r){
   const home = (r.homepage || '').trim();
@@ -115,6 +131,7 @@ const ago = iso => {
   if (d < 600) return Math.round(d / 30) + ' months ago';
   return Math.round(d / 365) + ' years ago';
 };
+const when = t => new Date(t).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
 
 async function fetchRepos(){
   let page = 1, all = [];
@@ -131,38 +148,38 @@ async function fetchRepos(){
     if (batch.length < 100) break;
     page++;
   }
-  const self = location.pathname.replace(/index\.html$/i, '').replace(/\/?$/, '/').toLowerCase();
-  return all.filter(r => r.has_pages && !r.private)
-    .filter(r => !sameOrigin || new URL(pagesUrl(r)).pathname.toLowerCase() !== self) // don't list this hub itself
-    .map(r => ({
+  return all.filter(r => r.has_pages && !r.private && r.name.toLowerCase() !== HUB_REPO.toLowerCase()).map(r => ({
     name: r.name, desc: r.description || '', url: pagesUrl(r), repo: r.html_url,
-    pushed: r.pushed_at, lang: r.language || '', archived: r.archived, fork: r.fork, stars: r.stargazers_count
+    pushed: r.pushed_at, lang: r.language || '', archived: r.archived
   }));
 }
 
-// When hosted on <user>.github.io, the sites are same-origin, so we can read their <title> as a fallback description.
-async function fillTitles(){
-  if (!sameOrigin) return;
-  let changed = false;
-  await Promise.all(repos.filter(r => !r.desc && !(r.name in titles)).map(async r => {
-    try {
-      const html = await (await fetch(new URL(r.url).pathname)).text();
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const md = doc.querySelector('meta[name="description"]')?.content?.trim();
-      const t = doc.title?.trim();
-      titles[r.name] = md || (t && t.toLowerCase() !== r.name.toLowerCase() ? t : '');
-      changed = true;
-    } catch { titles[r.name] = ''; }
-  }));
-  if (changed) { store.set('pages-hub:titles:' + USER, titles); render(); }
+async function fetchShots(){
+  try {
+    const res = await fetch(SHOTS + 'manifest.json?t=' + Date.now(), {cache:'no-store'});
+    if (res.ok) shots = await res.json();
+  } catch {}
+  return shots;
 }
 
+let listMsg = '';
 function setStatus(msg, err){ const s = $('#status'); s.textContent = msg; s.classList.toggle('err', !!err); }
+function baseStatus(){
+  const shotMsg = shots.at ? `screenshots from ${when(shots.at)}` : 'no screenshots yet, press Refresh Screenshots';
+  setStatus([listMsg, shotMsg].filter(Boolean).join(' · '));
+}
+
+function fallbackDesc(r){
+  const s = shots.sites?.[r.name];
+  if (!s) return '';
+  if (s.description) return s.description;
+  return s.title && s.title.toLowerCase() !== r.name.toLowerCase() ? s.title : '';
+}
 
 function render(){
   const q = $('#q').value.trim().toLowerCase();
   const list = repos
-    .filter(r => !q || (r.name + ' ' + r.desc + ' ' + (titles[r.name] || '')).toLowerCase().includes(q))
+    .filter(r => !q || (r.name + ' ' + r.desc + ' ' + fallbackDesc(r)).toLowerCase().includes(q))
     .sort((a, b) => prefs.sort === 'name' ? a.name.localeCompare(b.name, undefined, {sensitivity:'base'}) : new Date(b.pushed) - new Date(a.pushed));
   const grid = $('#grid');
   grid.className = prefs.view === 'desk' ? 'desk' : '';
@@ -171,11 +188,12 @@ function render(){
     return;
   }
   grid.innerHTML = list.map(r => {
-    const d = r.desc || titles[r.name] || '';
-    const settings = r.repo + '/settings/pages';
+    const d = r.desc || fallbackDesc(r);
+    const file = prefs.view !== 'off' && shots.sites?.[r.name]?.[prefs.view];
+    const img = file ? `<img src="${esc(SHOTS + file + '?v=' + shots.at)}" alt="" loading="lazy" decoding="async">` : '';
     return `<article class="card">
-      <a class="shot" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.name)}" data-src="${esc(r.url)}">
-        <span class="ph" aria-hidden="true">${esc(r.name.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase())}</span>
+      <a class="shot" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.name)}">
+        <span class="ph" aria-hidden="true">${esc(r.name.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase())}</span>${img}
       </a>
       <div class="body">
         <h2 class="name">${esc(r.name.replace(/[-_]+/g, ' '))}</h2>
@@ -186,70 +204,104 @@ function render(){
           ${r.lang ? `<span>${esc(r.lang)}</span>` : ''}
           ${r.archived ? '<span>archived</span>' : ''}
           <a href="${esc(r.repo)}" target="_blank" rel="noopener">Repo</a>
-          <a href="${esc(settings)}" target="_blank" rel="noopener">Settings</a>
+          <a href="${esc(r.repo + '/settings/pages')}" target="_blank" rel="noopener">Settings</a>
           <button type="button" data-copy="${esc(r.url)}">Copy link</button>
         </div>
       </div>
     </article>`;
   }).join('');
-  attachPreviews();
 }
-
-// ---- live previews: only load iframes once a card scrolls into view ----
-const VIEWPORTS = {phone:[390, 700], desk:[1280, 800]};
-const sizer = new ResizeObserver(entries => {
-  for (const e of entries) {
-    const f = e.target.querySelector('iframe');
-    if (f) f.style.transform = `scale(${e.contentRect.width / parseFloat(f.style.width)})`;
-  }
-});
-const loader = new IntersectionObserver(entries => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    loader.unobserve(e.target);
-    const [w, h] = VIEWPORTS[prefs.view] || VIEWPORTS.phone;
-    const f = document.createElement('iframe');
-    f.src = e.target.dataset.src;
-    f.title = 'Preview';
-    f.tabIndex = -1;
-    f.loading = 'lazy';
-    f.setAttribute('scrolling', 'no');
-    f.setAttribute('aria-hidden', 'true');
-    // no camera / mic / location prompts from inside a preview
-    f.setAttribute('allow', "camera 'none'; microphone 'none'; geolocation 'none'; autoplay 'none'; fullscreen 'none'");
-    f.style.width = w + 'px';
-    f.style.height = h + 'px';
-    f.style.transform = `scale(${e.target.clientWidth / w})`;
-    e.target.appendChild(f);
-    sizer.observe(e.target);
-  }
-}, {rootMargin: '300px'});
-function attachPreviews(){
-  sizer.disconnect(); loader.disconnect();
-  if (prefs.view === 'off') return;
-  document.querySelectorAll('.shot').forEach(el => loader.observe(el));
-}
+// a missing screenshot just falls back to the initials
+document.addEventListener('error', e => { if (e.target.matches?.('.shot img')) e.target.remove(); }, true);
 
 async function load(force){
   const cached = store.get(CACHE_KEY);
+  const shotsReady = fetchShots();
   if (cached?.repos) {
-    repos = cached.repos; render();
-    setStatus(`${repos.length} sites · updated ${new Date(cached.at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'})}`);
-    if (!force && Date.now() - cached.at < CACHE_MAX_AGE) { fillTitles(); return; }
+    repos = cached.repos; listMsg = `${repos.length} sites`;
+    await shotsReady; render(); baseStatus();
+    if (!force && Date.now() - cached.at < CACHE_MAX_AGE) return;
   } else {
     setStatus('Asking GitHub for your repos…');
   }
   try {
     repos = await fetchRepos();
     store.set(CACHE_KEY, {at: Date.now(), repos});
-    render();
-    setStatus(`${repos.length} site${repos.length === 1 ? '' : 's'} · updated just now`);
-    fillTitles();
+    listMsg = `${repos.length} site${repos.length === 1 ? '' : 's'}`;
+    await shotsReady; render(); baseStatus();
   } catch (err) {
+    await shotsReady;
     setStatus(err.message + (cached ? ' Showing the last saved list.' : ''), true);
-    if (!cached) render();
+    render();
   }
 }
+
+// ---- Refresh Screenshots: start the Action, then wait for a newer manifest ----
+let polling = false;
+async function waitForNewShots(since){
+  if (polling) return;
+  polling = true;
+  const btn = $('#reshoot'), start = Date.now();
+  btn.disabled = true;
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - start) / 1000);
+    btn.textContent = `Taking screenshots… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }, 1000);
+  try {
+    while (Date.now() - start < 10 * 60 * 1000) {
+      await new Promise(r => setTimeout(r, 15000));
+      await fetchShots();
+      if (shots.at > since) { render(); baseStatus(); return; }
+    }
+    setStatus('Still no new screenshots after 10 minutes. Check the Action’s log on GitHub.', true);
+  } finally {
+    clearInterval(tick); polling = false;
+    btn.disabled = false; btn.textContent = 'Refresh Screenshots';
+  }
+}
+
+async function dispatch(token){
+  const res = await fetch(`https://api.github.com/repos/${USER}/${HUB_REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+    method: 'POST',
+    headers: {Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+    body: JSON.stringify({ref: 'main'})
+  });
+  if (res.status === 204) return true;
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    store.del(TOKEN_KEY);
+    setStatus(res.status === 401 ? 'That token was rejected. Paste a new one.' : 'That token can’t run this repo’s Actions. It needs Actions: Read and write on ' + HUB_REPO + '.', true);
+    $('#tokpanel').hidden = false;
+    return false;
+  }
+  setStatus('GitHub answered ' + res.status + ' when starting the screenshots.', true);
+  return false;
+}
+
+async function reshoot(){
+  const token = store.get(TOKEN_KEY);
+  if (!token) { $('#tokpanel').hidden = false; $('#tok').focus(); return; }
+  const since = shots.at || 0;
+  $('#reshoot').disabled = true;
+  try {
+    if (await dispatch(token)) {
+      setStatus('Screenshot run started on GitHub. It usually takes 2–3 minutes; you can keep using the page.');
+      waitForNewShots(since);
+      return;
+    }
+  } catch { setStatus('Couldn’t reach GitHub to start the screenshots.', true); }
+  $('#reshoot').disabled = false;
+}
+
+$('#tokform').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = $('#tok').value.trim();
+  if (!t) return;
+  store.set(TOKEN_KEY, t); $('#tok').value = ''; $('#tokpanel').hidden = true;
+  reshoot();
+});
+$('#tokcancel').addEventListener('click', () => { $('#tokpanel').hidden = true; });
+// started from GitHub instead: watch for the result
+$('#runlink').addEventListener('click', () => { $('#tokpanel').hidden = true; setStatus('Waiting for the run on GitHub to finish…'); waitForNewShots(shots.at || 0); });
 
 // ---- controls ----
 function syncButtons(){
@@ -266,6 +318,7 @@ document.addEventListener('click', e => {
 });
 $('#q').addEventListener('input', render);
 $('#refresh').addEventListener('click', () => load(true));
+$('#reshoot').addEventListener('click', reshoot);
 
 syncButtons();
 load(false);
