@@ -1,0 +1,113 @@
+{
+ "at": 1797067692102,
+ "sites": {
+  "1978-chrysler-sigma": {
+   "url": "https://djgraver.github.io/1978-chrysler-sigma/"
+  },
+  "8mm": {
+   "url": "https://djgraver.github.io/8mm/",
+   "phone": "phone/8mm.jpg",
+   "title": "Super 8",
+   "description": "",
+   "desk": "desk/8mm.jpg"
+  },
+  "concert-tube": {
+   "url": "https://djgraver.github.io/concert-tube/",
+   "phone": "phone/concert-tube.jpg",
+   "title": "Concert Tube: Australian tour multicam scout",
+   "description": "",
+   "desk": "desk/concert-tube.jpg"
+  },
+  "delta-v": {
+   "url": "https://djgraver.github.io/delta-v/",
+   "phone": "phone/delta-v.jpg",
+   "title": "Delta-V",
+   "description": "Delta-V: a retro pixel space flight RPG. Climb out of a planet's atmosphere on staged engines, fly real orbits to stations and jump gates, trade, carry passengers, fight and follow a branching story.",
+   "desk": "desk/delta-v.jpg"
+  },
+  "film-camera": {
+   "url": "https://djgraver.github.io/film-camera/",
+   "phone": "phone/film-camera.jpg",
+   "title": "35",
+   "description": "",
+   "desk": "desk/film-camera.jpg"
+  },
+  "Galactic-Trader": {
+   "url": "https://djgraver.github.io/Galactic-Trader/",
+   "phone": "phone/Galactic-Trader.jpg",
+   "title": "Galactic Trader",
+   "description": "",
+   "desk": "desk/Galactic-Trader.jpg"
+  },
+  "groceries": {
+   "url": "https://djgraver.github.io/groceries/",
+   "phone": "phone/groceries.jpg",
+   "title": "Coles vs Woolies specials · Northgate",
+   "description": "",
+   "desk": "desk/groceries.jpg"
+  },
+  "guitar-tuner": {
+   "url": "https://djgraver.github.io/guitar-tuner/",
+   "phone": "phone/guitar-tuner.jpg",
+   "title": "Guitar Tuner",
+   "description": "",
+   "desk": "desk/guitar-tuner.jpg"
+  },
+  "kindred": {
+   "url": "https://djgraver.github.io/kindred/",
+   "phone": "phone/kindred.jpg",
+   "title": "Kindred",
+   "description": "A quiet way to know how each other is doing.",
+   "desk": "desk/kindred.jpg"
+  },
+  "little-plates": {
+   "url": "https://djgraver.github.io/little-plates/",
+   "phone": "phone/little-plates.jpg",
+   "title": "Little Plates",
+   "description": "",
+   "desk": "desk/little-plates.jpg"
+  },
+  "night-reels": {
+   "url": "https://djgraver.github.io/night-reels/",
+   "phone": "phone/night-reels.jpg",
+   "title": "Night Reels",
+   "description": "Tell it a dream and it films it: a short video of your dream, made by a real video model.",
+   "desk": "desk/night-reels.jpg"
+  },
+  "reef-break": {
+   "url": "https://djgraver.github.io/reef-break/",
+   "phone": "phone/reef-break.jpg",
+   "title": "Reef Break",
+   "description": "",
+   "desk": "desk/reef-break.jpg"
+  },
+  "reef-pass": {
+   "url": "https://djgraver.github.io/reef-pass/",
+   "phone": "phone/reef-pass.jpg",
+   "title": "Reef Pass — surf physics",
+   "description": "",
+   "desk": "desk/reef-pass.jpg"
+  },
+  "scoreboard": {
+   "url": "https://djgraver.github.io/scoreboard/",
+   "phone": "phone/scoreboard.jpg",
+   "title": "Rink Scoreboard",
+   "description": "",
+   "desk": "desk/scoreboard.jpg"
+  },
+  "sports-rules": {
+   "url": "https://djgraver.github.io/sports-rules/",
+   "phone": "phone/sports-rules.jpg",
+   "title": "Rules Ref",
+   "description": "Plain-language answers to rules questions for amateur sport in Australia, with citations to the official rulebooks.",
+   "desk": "desk/sports-rules.jpg"
+  },
+  "tape-deck": {
+   "url": "https://djgraver.github.io/tape-deck/",
+   "phone": "phone/tape-deck.jpg",
+   "title": "Ferrite TD-15",
+   "description": "A vintage cassette deck: a rack of hand-labelled tapes, real-speed winding, and recording with hiss, warble and head clunks.",
+   "desk": "desk/tape-deck.jpg"
+  }
+ }
+}
