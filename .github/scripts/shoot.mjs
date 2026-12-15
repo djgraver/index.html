@@ -56,14 +56,23 @@ for (const [view, opts] of Object.entries(VIEWS)) await mkdir(path.join(OUT, vie
 for (const site of sites) {
   const entry = { url: site.url };
   for (const [view, { quality, ...ctxOpts }] of Object.entries(VIEWS)) {
-    // Heavy pages (WebGL games) can stall a hi-res shot, so retry once at 1x.
-    const attempts = ctxOpts.deviceScaleFactor > 1 ? [ctxOpts, { ...ctxOpts, deviceScaleFactor: 1 }] : [ctxOpts];
-    for (const [i, opts] of attempts.entries()) {
+    // Heavy pages (WebGL games) can stall a screenshot: retry at 1x, then with
+    // the page's animation loop paused so the browser is free to grab a frame.
+    const attempts = [
+      { opts: ctxOpts, label: '' },
+      ...(ctxOpts.deviceScaleFactor > 1 ? [{ opts: { ...ctxOpts, deviceScaleFactor: 1 }, label: ', 1x retry' }] : []),
+      { opts: { ...ctxOpts, deviceScaleFactor: 1 }, label: ', paused retry', pause: true },
+    ];
+    for (const { opts, label, pause } of attempts) {
       const ctx = await browser.newContext({ ...opts, colorScheme: 'dark', reducedMotion: 'no-preference' });
       const page = await ctx.newPage();
       try {
         await page.goto(site.url, { waitUntil: 'load', timeout: 45000 });
         await page.waitForTimeout(SETTLE_MS);
+        if (pause) {
+          await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+          await page.waitForTimeout(1500);
+        }
         const file = `${view}/${safe(site.name)}.jpg`;
         await page.screenshot({ path: path.join(OUT, file), type: 'jpeg', quality, timeout: 45000 });
         entry[view] = file;
@@ -71,11 +80,11 @@ for (const site of sites) {
           entry.title = (await page.title()).trim();
           entry.description = await page.$eval('meta[name="description"]', m => m.content.trim()).catch(() => '');
         }
-        console.log(`  ✓ ${site.name} (${view}${i ? ', 1x retry' : ''})`);
+        console.log(`  ✓ ${site.name} (${view}${label})`);
         await ctx.close();
         break;
       } catch (err) {
-        console.log(`  ✗ ${site.name} (${view}${i ? ', 1x retry' : ''}): ${err.message.split('\n')[0]}`);
+        console.log(`  ✗ ${site.name} (${view}${label}): ${err.message.split('\n')[0]}`);
         await ctx.close();
       }
     }
