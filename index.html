@@ -94,7 +94,10 @@ const params = new URLSearchParams(location.search);
 const onPages = location.hostname.endsWith('.github.io');
 const USER = params.get('user') || (onPages ? location.hostname.split('.')[0] : '') || 'djgraver';
 const HUB_REPO = params.get('hub') || (onPages && location.pathname.split('/')[1]) || 'index.html';
-const SHOTS = `https://raw.githubusercontent.com/${USER}/${HUB_REPO}/screenshots/`;
+const RAW = `https://raw.githubusercontent.com/${USER}/${HUB_REPO}/screenshots/`;
+// The Action publishes manifest.json + screenshots alongside this page; the raw branch is a fallback.
+const SOURCES = onPages ? ['./', RAW] : [RAW];
+let SHOTS = SOURCES[0];
 const WORKFLOW = 'screenshots.yml';
 const CACHE_KEY = 'pages-hub:' + USER;
 const TOKEN_KEY = 'pages-hub:token';
@@ -135,10 +138,13 @@ const when = t => new Date(t).toLocaleString([], {dateStyle:'medium', timeStyle:
 async function fetchRepos(){
   let page = 1, all = [];
   while (true) {
-    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(USER)}/repos?per_page=100&type=owner&page=${page}`, {headers:{Accept:'application/vnd.github+json'}});
+    const token = store.get(TOKEN_KEY);
+    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(USER)}/repos?per_page=100&type=owner&page=${page}`, {
+      headers: {Accept:'application/vnd.github+json', ...(token ? {Authorization: 'Bearer ' + token} : {})}
+    });
     if (res.status === 403 || res.status === 429) {
       const reset = res.headers.get('x-ratelimit-reset');
-      throw new Error('GitHub rate limit reached' + (reset ? ', try again after ' + new Date(reset * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '') + '.');
+      throw new Error('GitHub rate limit reached' + (reset ? ', try again after ' + new Date(reset * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '') + '.' + (token ? '' : ' Saving a token (via Refresh Screenshots) lifts this limit.'));
     }
     if (res.status === 404) throw new Error('No GitHub user called "' + USER + '".');
     if (!res.ok) throw new Error('GitHub answered ' + res.status + '.');
@@ -154,10 +160,16 @@ async function fetchRepos(){
 }
 
 async function fetchShots(){
-  try {
-    const res = await fetch(SHOTS + 'manifest.json?t=' + Date.now(), {cache:'no-store'});
-    if (res.ok) shots = await res.json();
-  } catch {}
+  for (const base of SOURCES) {
+    try {
+      const res = await fetch(base + 'manifest.json?t=' + Date.now(), {cache:'no-store'});
+      if (!res.ok) continue;
+      const m = await res.json();
+      if (!m?.at) continue;
+      if (m.at >= (shots.at || 0)) { shots = m; SHOTS = base; }
+      return shots;
+    } catch {}
+  }
   return shots;
 }
 
@@ -213,24 +225,30 @@ function render(){
 // a missing screenshot just falls back to the initials
 document.addEventListener('error', e => { if (e.target.matches?.('.shot img')) e.target.remove(); }, true);
 
+// The repo list normally comes from manifest.json (written by the Action), so
+// opening the page makes no GitHub API calls. "Refresh list" asks GitHub directly.
+function useListFromShots(){
+  const cached = store.get(CACHE_KEY);
+  if (shots.repos && !(cached?.at > shots.at)) { repos = shots.repos; listMsg = `${repos.length} sites`; return true; }
+  if (cached?.repos) { repos = cached.repos; listMsg = `${repos.length} sites`; return true; }
+  return false;
+}
 async function load(force){
   const cached = store.get(CACHE_KEY);
-  const shotsReady = fetchShots();
-  if (cached?.repos) {
-    repos = cached.repos; listMsg = `${repos.length} sites`;
-    await shotsReady; render(); baseStatus();
-    if (!force && Date.now() - cached.at < CACHE_MAX_AGE) return;
-  } else {
-    setStatus('Asking GitHub for your repos…');
+  await fetchShots();
+  if (!force && useListFromShots()) {
+    render(); baseStatus();
+    if (shots.repos || Date.now() - (cached?.at || 0) < CACHE_MAX_AGE) return;
   }
+  setStatus('Asking GitHub for your repos…');
   try {
     repos = await fetchRepos();
     store.set(CACHE_KEY, {at: Date.now(), repos});
     listMsg = `${repos.length} site${repos.length === 1 ? '' : 's'}`;
-    await shotsReady; render(); baseStatus();
+    render(); baseStatus();
   } catch (err) {
-    await shotsReady;
-    setStatus(err.message + (cached ? ' Showing the last saved list.' : ''), true);
+    if (!repos.length) useListFromShots();
+    setStatus(err.message + (repos.length ? ' Showing the last saved list.' : ''), true);
     render();
   }
 }
@@ -250,7 +268,7 @@ async function waitForNewShots(since){
     while (Date.now() - start < 10 * 60 * 1000) {
       await new Promise(r => setTimeout(r, 15000));
       await fetchShots();
-      if (shots.at > since) { render(); baseStatus(); return; }
+      if (shots.at > since) { useListFromShots(); render(); baseStatus(); return; }
     }
     setStatus('Still no new screenshots after 10 minutes. Check the Action’s log on GitHub.', true);
   } finally {

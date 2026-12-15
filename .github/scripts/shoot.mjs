@@ -37,7 +37,10 @@ async function listSites() {
   }
   return all
     .filter(r => r.has_pages && !r.private && r.name.toLowerCase() !== SELF)
-    .map(r => ({ name: r.name, url: pagesUrl(r) }));
+    .map(r => ({
+      name: r.name, desc: r.description || '', url: pagesUrl(r), repo: r.html_url,
+      pushed: r.pushed_at, lang: r.language || '', archived: r.archived,
+    }));
 }
 
 const safe = name => name.replace(/[^a-z0-9._-]/gi, '_');
@@ -45,7 +48,8 @@ const safe = name => name.replace(/[^a-z0-9._-]/gi, '_');
 const sites = await listSites();
 console.log(`Shooting ${sites.length} sites`);
 const browser = await chromium.launch();
-const manifest = { at: Date.now(), sites: {} };
+// repos: the full list the hub shows, so the page never has to call the GitHub API itself
+const manifest = { at: Date.now(), repos: sites, sites: {} };
 
 for (const [view, opts] of Object.entries(VIEWS)) await mkdir(path.join(OUT, view), { recursive: true });
 

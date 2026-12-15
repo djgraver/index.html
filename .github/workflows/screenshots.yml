@@ -1,20 +1,27 @@
 name: Refresh screenshots
 
-# Runs when the hub's "Refresh Screenshots" button is pressed, from the Actions tab, or weekly.
+# Screenshots every Pages site, then publishes the hub together with the repo
+# list and screenshots, so the page itself never calls GitHub's API on load.
+# Runs on the hub's "Refresh Screenshots" button, from the Actions tab,
+# whenever main changes, and daily.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   schedule:
-    - cron: '17 20 * * 0'   # Monday ~7am Hobart
+    - cron: '17 20 * * *'   # ~7am Hobart
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: screenshots
   cancel-in-progress: true
 
 jobs:
-  shoot:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,8 +41,17 @@ jobs:
           OUT_DIR: out
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node .github/scripts/shoot.mjs
-      # Screenshots live on their own single-commit branch, replaced each run,
-      # so main's history never fills up with images.
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp index.html _site/
+          touch _site/.nojekyll
+          cp -r out/. _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # Fallback copy for while Pages is still set to deploy from a branch.
+      # Single commit, replaced each run, so history never fills with images.
       - name: Publish to the screenshots branch
         working-directory: out
         run: |
@@ -45,3 +61,13 @@ jobs:
           git add -A
           git commit -q -m "Screenshots $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screenshots
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
