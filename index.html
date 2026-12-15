@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>djgraver · Pages</title>
+<title>djgraver</title>
 <meta name="description" content="Every public GitHub Pages site by djgraver, with screenshots.">
 <meta name="theme-color" content="#16130f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,8 +62,7 @@ main.desk .shot{aspect-ratio:16/10}
 </head>
 <body>
 <header>
-  <h1 id="title">Pages</h1>
-  <p class="sub" id="sub">Every public GitHub Pages site, pulled live from GitHub.</p>
+  <h1 id="title">djgraver</h1>
   <div class="bar">
     <input type="search" id="q" placeholder="Filter by name or description" aria-label="Filter">
     <div class="seg" role="group" aria-label="Sort">
@@ -113,8 +112,8 @@ let repos = [];
 let shots = {at: 0, sites: {}};
 let prefs = Object.assign({sort:'pushed', view:'phone'}, store.get('pages-hub:prefs') || {});
 
-$('#title').textContent = USER + ' · Pages';
-document.title = USER + ' · Pages';
+$('#title').textContent = USER;
+document.title = USER;
 $('#runlink').href = `https://github.com/${USER}/${HUB_REPO}/actions/workflows/${WORKFLOW}`;
 
 function pagesUrl(r){
