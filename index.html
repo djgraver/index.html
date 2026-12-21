@@ -135,6 +135,7 @@ const ago = iso => {
 };
 const when = t => new Date(t).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
 
+let tokenCleared = false;
 async function fetchRepos(){
   let page = 1, all = [];
   while (true) {
@@ -142,6 +143,12 @@ async function fetchRepos(){
     const res = await fetch(`https://api.github.com/users/${encodeURIComponent(USER)}/repos?per_page=100&type=owner&page=${page}`, {
       headers: {Accept:'application/vnd.github+json', ...(token ? {Authorization: 'Bearer ' + token} : {})}
     });
+    if (res.status === 401 && token) {
+      // the saved token has expired or been revoked: forget it and ask again without it
+      store.del(TOKEN_KEY);
+      tokenCleared = true;
+      continue;
+    }
     if (res.status === 403 || res.status === 429) {
       const reset = res.headers.get('x-ratelimit-reset');
       throw new Error('GitHub rate limit reached' + (reset ? ', try again after ' + new Date(reset * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '') + '.' + (token ? '' : ' Saving a token (via Refresh Screenshots) lifts this limit.'));
@@ -241,14 +248,16 @@ async function load(force){
     if (shots.repos || Date.now() - (cached?.at || 0) < CACHE_MAX_AGE) return;
   }
   setStatus('Asking GitHub for your repos…');
+  tokenCleared = false;
   try {
     repos = await fetchRepos();
     store.set(CACHE_KEY, {at: Date.now(), repos});
     listMsg = `${repos.length} site${repos.length === 1 ? '' : 's'}`;
     render(); baseStatus();
+    if (tokenCleared) setStatus($('#status').textContent + ' · GitHub rejected your saved token (expired or revoked), so it was cleared. Paste a new one via Refresh Screenshots.', true);
   } catch (err) {
     if (!repos.length) useListFromShots();
-    setStatus(err.message + (repos.length ? ' Showing the last saved list.' : ''), true);
+    setStatus(err.message + (repos.length ? ' Showing the last saved list.' : '') + (tokenCleared ? ' Your saved token was rejected by GitHub and has been cleared.' : ''), true);
     render();
   }
 }
